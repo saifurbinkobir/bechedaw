@@ -1,4 +1,4 @@
-import { getDB } from "../config/db.js";
+import { getDB } from "../../config/db.js";
 
 // Only these fields are ever returned to the admin dashboard.
 const PUBLIC_USER_PROJECTION = {

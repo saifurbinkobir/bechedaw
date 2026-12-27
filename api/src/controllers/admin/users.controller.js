@@ -5,7 +5,7 @@ import {
   listUsers,
   promoteUserToSeller,
   setUserBanned,
-} from "../models/admin-users.model.js";
+} from "../../models/admin/users.model.js";
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 

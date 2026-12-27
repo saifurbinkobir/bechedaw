@@ -1,4 +1,4 @@
-import { getOverviewStats } from "../models/admin.model.js";
+import { getOverviewStats } from "../../models/admin/overview.model.js";
 
 // Handles GET /api/admin/overview.
 export async function getOverview(req, res, next) {

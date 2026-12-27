@@ -1,4 +1,4 @@
-import { getDB } from "../config/db.js";
+import { getDB } from "../../config/db.js";
 
 const TREND_MONTHS = 6;
 const TREND_TIMEZONE = "Asia/Dhaka"; // UTC+6 all year, so no daylight saving shifts.
