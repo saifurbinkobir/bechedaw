@@ -16,10 +16,12 @@ export async function connectDB() {
     connectionPromise = client
       .connect()
       .then(() => {
-        database = process.env.MONGODB_DB_NAME
-          ? client.db(process.env.MONGODB_DB_NAME)
-          : client.db();
-        console.log("Successfully connected to MongoDB");
+        // Use the same database as BetterAuth in web/ unless MONGODB_DB_NAME overrides it.
+        const databaseName = process.env.MONGODB_DB_NAME || "BecheDawDataBase";
+        database = client.db(databaseName);
+        console.log(
+          `Successfully connected to MongoDB (database: ${database.databaseName})`
+        );
         return database;
       })
       .catch((error) => {

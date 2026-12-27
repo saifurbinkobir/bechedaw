@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import uploadRoutes from "./routes/upload.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/uploads", uploadRoutes);
+app.use("/api/admin", adminRoutes);
 
 // Unknown routes return JSON instead of Express's default HTML page.
 app.use((req, res) => {
