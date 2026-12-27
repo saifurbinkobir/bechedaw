@@ -1,9 +1,55 @@
+import cors from "cors";
 import express from "express";
+import uploadRoutes from "./routes/upload.routes.js";
 
 const app = express();
 
+// Comma-separated list of allowed frontend origins (for example http://localhost:3000).
+const clientOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: clientOrigins,
+    credentials: true,
+  })
+);
+app.use(express.json());
+
 app.get("/", (req, res) => {
   res.send("Hello World!");
+});
+
+app.use("/api/uploads", uploadRoutes);
+
+// Unknown routes return JSON instead of Express's default HTML page.
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: "Route not found" });
+});
+
+// Central error handler so body-parser and unexpected errors return JSON.
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+
+  if (error.type === "entity.too.large") {
+    return res
+      .status(413)
+      .json({ success: false, message: "Request is too large." });
+  }
+
+  if (error.type === "entity.parse.failed") {
+    return res
+      .status(400)
+      .json({ success: false, message: "Request body contains invalid JSON." });
+  }
+
+  console.error("Unhandled error:", error);
+  return res.status(error.status || 500).json({
+    success: false,
+    message: "Something went wrong on the server.",
+  });
 });
 
 export default app;
