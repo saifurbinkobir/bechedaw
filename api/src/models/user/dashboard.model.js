@@ -214,7 +214,7 @@ export async function createUserReview(userId, orderId, { rating, comment }) {
 
 export async function getUserOverview(userId) {
   const db = getDB();
-  const [orderStats, user, recentOrders, recentReviews] = await Promise.all([
+  const [orderStats, userStats, recentOrders, recentReviews] = await Promise.all([
     db.collection("orders").aggregate([
       { $match: { buyerId: userId } },
       {
@@ -234,7 +234,17 @@ export async function getUserOverview(userId) {
       },
       { $project: { _id: 0, totalOrders: 1, totalAmountSpent: 1 } },
     ]).toArray(),
-    db.collection("user").findOne({ _id: userId }, { projection: { wishlist: 1 } }),
+    db.collection("user").aggregate([
+      { $match: { _id: userId } },
+      {
+        $project: {
+          _id: 0,
+          wishlistCount: {
+            $size: { $ifNull: ["$wishlist", []] },
+          },
+        },
+      },
+    ]).toArray(),
     listUserOrders(userId, { limit: 5 }),
     listUserReviews(userId, { limit: 5 }),
   ]);
@@ -242,7 +252,7 @@ export async function getUserOverview(userId) {
   return {
     totalOrders: stats.totalOrders,
     totalAmountSpent: Math.round(stats.totalAmountSpent * 100) / 100,
-    wishlistCount: Array.isArray(user?.wishlist) ? user.wishlist.length : 0,
+    wishlistCount: userStats[0]?.wishlistCount ?? 0,
     recentOrders,
     recentReviews,
   };

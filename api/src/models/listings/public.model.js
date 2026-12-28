@@ -120,6 +120,23 @@ export async function findPublicListingById(listingId) {
         },
       },
       {
+        $lookup: {
+          from: "reviews",
+          let: { sellerId: "$sellerId" },
+          pipeline: [
+            { $match: { $expr: { $eq: ["$sellerId", "$$sellerId"] } } },
+            {
+              $group: {
+                _id: null,
+                averageRating: { $avg: "$rating" },
+                reviewCount: { $sum: 1 },
+              },
+            },
+          ],
+          as: "sellerReviewStats",
+        },
+      },
+      {
         $project: {
           _id: 0,
           id: { $toString: "$_id" },
@@ -134,6 +151,7 @@ export async function findPublicListingById(listingId) {
             name: { $ifNull: [{ $arrayElemAt: ["$categoryRecord.name", 0] }, "Other"] },
           },
           sellerRecord: { $arrayElemAt: ["$sellerRecord", 0] },
+          sellerReviewStats: { $arrayElemAt: ["$sellerReviewStats", 0] },
           views: { $ifNull: ["$views", 0] },
           createdAt: 1,
         },
@@ -158,9 +176,23 @@ export async function findPublicListingById(listingId) {
           name: listing.sellerRecord.name ?? "Seller",
           businessName: listing.sellerRecord.businessName ?? "",
           profileImage: listing.sellerRecord.profileImage ?? null,
+          averageRating: listing.sellerReviewStats?.averageRating ?? null,
+          reviewCount: listing.sellerReviewStats?.reviewCount ?? 0,
         }
       : null,
     views: listing.views,
     createdAt: listing.createdAt ?? null,
   };
+}
+
+export async function incrementPublicListingView(listingId) {
+  const result = await getDB().collection("listings").updateOne(
+    {
+      _id: listingId,
+      status: { $in: ["approved", "active"] },
+      isDeleted: { $ne: true },
+    },
+    { $inc: { views: 1 } }
+  );
+  return result.matchedCount === 1;
 }

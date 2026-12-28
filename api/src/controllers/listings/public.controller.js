@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import {
+  incrementPublicListingView,
   findPublicListingById,
   listPublicListings,
   PUBLIC_LISTINGS_PAGE_SIZE,
@@ -116,7 +117,13 @@ export async function getPublicListingById(req, res, next) {
       return res.status(400).json({ success: false, message: "Invalid listing id." });
     }
 
-    const listing = await findPublicListingById(new ObjectId(listingId));
+    const id = new ObjectId(listingId);
+    const viewRecorded = await incrementPublicListingView(id);
+    if (!viewRecorded) {
+      return res.status(404).json({ success: false, message: "Listing not found." });
+    }
+
+    const listing = await findPublicListingById(id);
     if (!listing) {
       return res.status(404).json({ success: false, message: "Listing not found." });
     }
