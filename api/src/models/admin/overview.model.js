@@ -135,12 +135,12 @@ async function getOrderStats(db) {
   return stats || { totalOrders: 0, totalRevenue: 0 };
 }
 
-// Monthly counts of new listings and orders for the last 6 months, zero-filled.
+// Monthly listing, order, and paid-revenue trends for the last 6 months.
 async function getMonthlyTrends(db) {
   const months = getRecentMonths(TREND_MONTHS);
   const startDate = new Date(`${months[0].key}-01T00:00:00+06:00`);
 
-  const pipeline = [
+  const listingPipeline = [
     { $match: { createdAt: { $gte: startDate } } },
     {
       $group: {
@@ -151,37 +151,175 @@ async function getMonthlyTrends(db) {
             timezone: TREND_TIMEZONE,
           },
         },
-        count: { $sum: 1 },
+        listings: { $sum: 1 },
       },
     },
   ];
 
+  const orderPipeline = [
+    { $match: { createdAt: { $gte: startDate } } },
+    {
+      $group: {
+        _id: {
+          $dateToString: {
+            format: "%Y-%m",
+            date: "$createdAt",
+            timezone: TREND_TIMEZONE,
+          },
+        },
+        orders: { $sum: 1 },
+        revenue: {
+          $sum: {
+            $cond: [
+              { $eq: ["$paymentStatus", "paid"] },
+              { $ifNull: ["$amount", 0] },
+              0,
+            ],
+          },
+        },
+      },
+    },
+    { $project: { _id: 1, orders: 1, revenue: { $round: ["$revenue", 2] } } },
+  ];
+
   const [listingRows, orderRows] = await Promise.all([
-    db.collection("listings").aggregate(pipeline).toArray(),
-    db.collection("orders").aggregate(pipeline).toArray(),
+    db.collection("listings").aggregate(listingPipeline).toArray(),
+    db.collection("orders").aggregate(orderPipeline).toArray(),
   ]);
 
-  const listingCounts = new Map(listingRows.map((row) => [row._id, row.count]));
-  const orderCounts = new Map(orderRows.map((row) => [row._id, row.count]));
+  const listingCounts = new Map(listingRows.map((row) => [row._id, row.listings]));
+  const orderStats = new Map(orderRows.map((row) => [row._id, row]));
 
   return months.map(({ key, label }) => ({
     month: key,
     label,
     listings: listingCounts.get(key) || 0,
-    orders: orderCounts.get(key) || 0,
+    orders: orderStats.get(key)?.orders || 0,
+    revenue: orderStats.get(key)?.revenue || 0,
   }));
+}
+
+// Counts listings per category in MongoDB and returns the five largest groups.
+async function getPopularCategories(db) {
+  const categories = await db
+    .collection("categories")
+    .aggregate([
+      {
+        $lookup: {
+          from: "listings",
+          let: { categoryId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$categoryId", "$$categoryId"] },
+                    { $ne: ["$isDeleted", true] },
+                  ],
+                },
+              },
+            },
+            { $count: "count" },
+          ],
+          as: "listingStats",
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          categoryId: { $toString: "$_id" },
+          name: { $ifNull: ["$name", ""] },
+          listingCount: {
+            $ifNull: [{ $arrayElemAt: ["$listingStats.count", 0] }, 0],
+          },
+        },
+      },
+      { $sort: { listingCount: -1, name: 1 } },
+      { $limit: 5 },
+    ])
+    .toArray();
+
+  return categories;
+}
+
+// Current pending count plus monthly approval/rejection decisions by reviewedAt.
+async function getSellerApplicationStats(db) {
+  const months = getRecentMonths(TREND_MONTHS);
+  const startDate = new Date(`${months[0].key}-01T00:00:00+06:00`);
+
+  const [pendingRows, decisionRows] = await Promise.all([
+    db
+      .collection("sellerApplications")
+      .aggregate([
+        { $match: { status: "pending" } },
+        { $group: { _id: null, count: { $sum: 1 } } },
+        { $project: { _id: 0, count: 1 } },
+      ])
+      .toArray(),
+    db
+      .collection("sellerApplications")
+      .aggregate([
+        {
+          $match: {
+            reviewedAt: { $gte: startDate },
+            status: { $in: ["approved", "rejected"] },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              month: {
+                $dateToString: {
+                  format: "%Y-%m",
+                  date: "$reviewedAt",
+                  timezone: TREND_TIMEZONE,
+                },
+              },
+              status: "$status",
+            },
+            count: { $sum: 1 },
+          },
+        },
+        { $project: { _id: 0, month: "$_id.month", status: "$_id.status", count: 1 } },
+      ])
+      .toArray(),
+  ]);
+
+  const decisionsByMonth = new Map();
+  for (const row of decisionRows) {
+    const counts = decisionsByMonth.get(row.month) ?? { approved: 0, rejected: 0 };
+    counts[row.status] = row.count;
+    decisionsByMonth.set(row.month, counts);
+  }
+
+  return {
+    pendingCount: pendingRows[0]?.count ?? 0,
+    monthlyDecisions: months.map(({ key, label }) => {
+      const counts = decisionsByMonth.get(key) ?? { approved: 0, rejected: 0 };
+      return { month: key, label, ...counts };
+    }),
+  };
 }
 
 // Aggregated statistics for GET /api/admin/overview.
 export async function getOverviewStats() {
   const db = getDB();
 
-  const [accountStats, listingStats, orderStats, monthlyTrends] =
+  const [
+    accountStats,
+    listingStats,
+    orderStats,
+    monthlyTrends,
+    popularCategories,
+    sellerApplications,
+  ] =
     await Promise.all([
       getAccountStats(db),
       getListingStats(db),
       getOrderStats(db),
       getMonthlyTrends(db),
+      getPopularCategories(db),
+      getSellerApplicationStats(db),
     ]);
 
   return {
@@ -191,5 +329,7 @@ export async function getOverviewStats() {
     totalOrders: orderStats.totalOrders,
     totalRevenue: orderStats.totalRevenue,
     monthlyTrends,
+    popularCategories,
+    sellerApplications,
   };
 }
