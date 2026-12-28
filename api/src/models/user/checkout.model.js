@@ -170,6 +170,40 @@ export async function findCheckoutPayment(sessionId) {
   return { ...payment, ...order };
 }
 
+export async function findCheckoutPaymentByOrder(orderId) {
+  const payment = await getDB().collection("payments").findOne({
+    orderId,
+    method: "stripe",
+  });
+  if (!payment || typeof payment.stripeSessionId !== "string") return null;
+  return findCheckoutPayment(payment.stripeSessionId);
+}
+
+export async function findCheckoutPaymentForBuyerOrder(buyerId, orderId) {
+  const db = getDB();
+  const order = await db.collection("orders").findOne(
+    { _id: orderId, buyerId },
+    { projection: { _id: 1, status: 1, paymentStatus: 1 } }
+  );
+  if (!order) return null;
+
+  const payment = await db.collection("payments").findOne(
+    { orderId, method: "stripe" },
+    {
+      projection: {
+        _id: 1,
+        orderId: 1,
+        amount: 1,
+        status: 1,
+        stripeSessionId: 1,
+      },
+    }
+  );
+  if (!payment) return null;
+
+  return { order, payment };
+}
+
 export async function findCheckoutRetryContext(buyerId, orderId) {
   const db = getDB();
   const order = await db.collection("orders").findOne(

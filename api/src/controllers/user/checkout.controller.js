@@ -6,6 +6,8 @@ import {
   createPendingCheckout,
   failCheckoutSetup,
   findCheckoutPayment,
+  findCheckoutPaymentByOrder,
+  findCheckoutPaymentForBuyerOrder,
   findCheckoutRetryContext,
   findPurchasableListing,
 } from "../../models/user/checkout.model.js";
@@ -45,6 +47,10 @@ function getPaymentCancelledUrl({ orderId, listingId, reason = "cancelled" }) {
     reason,
   });
   return `${getClientBaseUrl()}/payment/cancelled?${query.toString()}`;
+}
+
+function getStripeCancelReturnUrl(orderId) {
+  return `${getApiBaseUrl()}/api/payments/stripe/cancelled?orderId=${encodeURIComponent(orderId.toString())}`;
 }
 
 function toMinorUnits(amount) {
@@ -166,10 +172,7 @@ export async function createUserCheckoutHandler(req, res, next) {
       buyer: req.userAccount,
       amountInMinorUnits,
       successUrl: `${apiBaseUrl}/api/payments/stripe/callback?session_id={CHECKOUT_SESSION_ID}`,
-      cancelUrl: getPaymentCancelledUrl({
-        orderId: checkoutRecords.orderId,
-        listingId: listingIdValue,
-      }),
+      cancelUrl: getStripeCancelReturnUrl(checkoutRecords.orderId),
     });
 
     if (!session.id || !session.url) {
@@ -278,6 +281,116 @@ export async function stripeCheckoutReturnHandler(req, res) {
   }
 }
 
+export async function stripeCheckoutCancelHandler(req, res) {
+  const orderIdValue =
+    typeof req.query.orderId === "string" ? req.query.orderId : "";
+  if (!OBJECT_ID_PATTERN.test(orderIdValue)) {
+    return res.redirect(303, getClientBaseUrl());
+  }
+
+  let payment;
+  try {
+    payment = await findCheckoutPaymentByOrder(new ObjectId(orderIdValue));
+    if (!payment) return res.redirect(303, getClientBaseUrl());
+
+    const session = await retrieveStripeCheckoutSession(payment.stripeSessionId);
+    const orderId = payment.orderId.toString();
+    const listingId = payment.listingId.toString();
+    if (!isSessionForPayment(session, payment)) {
+      return res.redirect(303, getClientBaseUrl());
+    }
+
+    if (session.status === "complete" && session.payment_status === "paid") {
+      const result = await confirmPaidSession(payment, session);
+      return result.ok
+        ? res.redirect(303, getPaymentSuccessUrl(orderId))
+        : res.redirect(
+            303,
+            getPaymentCancelledUrl({ orderId, listingId, reason: "verification-failed" })
+          );
+    }
+
+    return res.redirect(
+      303,
+      getPaymentCancelledUrl({
+        orderId,
+        listingId,
+        reason: session.status === "expired" ? "expired" : "cancelled",
+      })
+    );
+  } catch (error) {
+    console.error("Stripe cancellation return verification failed:", error.message);
+    if (!payment) return res.redirect(303, getClientBaseUrl());
+    return res.redirect(
+      303,
+      getPaymentCancelledUrl({
+        orderId: payment.orderId,
+        listingId: payment.listingId,
+        reason: "verification-failed",
+      })
+    );
+  }
+}
+
+export async function getUserPaymentResultHandler(req, res, next) {
+  try {
+    const orderId =
+      typeof req.params.orderId === "string" && OBJECT_ID_PATTERN.test(req.params.orderId)
+        ? new ObjectId(req.params.orderId)
+        : null;
+    if (!orderId) {
+      return res.status(400).json({ success: false, message: "Invalid order id." });
+    }
+
+    const context = await findCheckoutPaymentForBuyerOrder(
+      req.userAccount._id,
+      orderId
+    );
+    if (!context) {
+      return res.status(404).json({ success: false, message: "Payment result not found." });
+    }
+
+    const { order, payment } = context;
+    if (
+      order.status === "confirmed" &&
+      order.paymentStatus === "paid" &&
+      payment.status === "paid"
+    ) {
+      return res.status(200).json({ success: true, data: { status: "paid" } });
+    }
+
+    if (
+      order.status !== "pending" ||
+      order.paymentStatus !== "unpaid" ||
+      payment.status !== "pending" ||
+      typeof payment.stripeSessionId !== "string"
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "This order does not have a verifiable payment result.",
+      });
+    }
+
+    const session = await retrieveStripeCheckoutSession(payment.stripeSessionId);
+    if (!isSessionForPayment(session, payment)) {
+      return res.status(409).json({
+        success: false,
+        message: "This order does not have a verifiable payment result.",
+      });
+    }
+    if (session.status === "complete" && session.payment_status === "paid") {
+      return res.status(409).json({
+        success: false,
+        message: "Payment confirmation is still processing. Please refresh shortly.",
+      });
+    }
+
+    return res.status(200).json({ success: true, data: { status: "not_completed" } });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 export async function retryUserCheckoutHandler(req, res, next) {
   try {
     const orderId =
@@ -370,10 +483,7 @@ export async function retryUserCheckoutHandler(req, res, next) {
       buyer: req.userAccount,
       amountInMinorUnits,
       successUrl: `${apiBaseUrl}/api/payments/stripe/callback?session_id={CHECKOUT_SESSION_ID}`,
-      cancelUrl: getPaymentCancelledUrl({
-        orderId,
-        listingId: order.listingId,
-      }),
+      cancelUrl: getStripeCancelReturnUrl(orderId),
     });
 
     if (!session.id || !session.url) {

@@ -29,6 +29,7 @@ import {
 } from "../controllers/user/notifications.controller.js";
 import {
   createUserCheckoutHandler,
+  getUserPaymentResultHandler,
   retryUserCheckoutHandler,
 } from "../controllers/user/checkout.controller.js";
 
@@ -47,6 +48,7 @@ router.post(
   "/:userId/orders/:orderId/retry-checkout",
   retryUserCheckoutHandler
 );
+router.get("/:userId/orders/:orderId/payment-result", getUserPaymentResultHandler);
 router.get("/:userId/orders/:orderId", getUserOrderHandler);
 router.patch("/:userId/orders/:orderId/delivered", markUserOrderDeliveredHandler);
 router.get("/:userId/reviews", getUserReviewsHandler);
