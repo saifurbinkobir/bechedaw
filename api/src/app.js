@@ -3,6 +3,7 @@ import express from "express";
 import uploadRoutes from "./routes/upload.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import sellerRoutes from "./routes/seller.routes.js";
+import userRoutes from "./routes/user.routes.js";
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.get("/", (req, res) => {
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/seller", sellerRoutes);
+app.use("/api/user", userRoutes);
 
 // Unknown routes return JSON instead of Express's default HTML page.
 app.use((req, res) => {
