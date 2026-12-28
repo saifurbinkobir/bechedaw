@@ -4,7 +4,8 @@ Bechedaw.com is a community marketplace for buying and selling pre-owned goods. 
 
 ## Project links
 
-- **Live site:** Not deployed yet. Add the production URL before submission.
+- **Live site:** [https://bechedawcom-ten.vercel.app/](https://bechedawcom-ten.vercel.app/)
+- **API:** [https://bechedawcomapi.vercel.app/](https://bechedawcomapi.vercel.app/)
 - **GitHub repository:** [bechedaw](https://github.com/saifurbinkobir/bechedaw)
 
 ## Features
@@ -111,12 +112,12 @@ Fill in the current evaluator accounts before submission. Passwords are intentio
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Admin | Add admin test email | Share securely |
+| Admin | `admin@mail.com` | Share securely |
 | Buyer | `buyer1@mail.com` | Share securely |
 | Approved seller | `seller1@mail.com` | Share securely |
 
 ## Deployment and submission
 
-Deploy the web app and API with the production URLs and environment variables configured for the deployed domains. Confirm CORS, authentication callbacks, payment return URLs, and route refresh behavior after deployment.
+The web app and API are deployed at the URLs above. Confirm CORS, authentication callbacks, payment return URLs, route refresh behavior, and authenticated role access in production.
 
-Before submitting, replace the live-site and demo-account placeholders above and provide the assignment's Admin Email, Admin Password, Live Site Link, GitHub Repository (Server), and GitHub Repository (Client) fields in the submission form.
+Before submitting, fill in the admin test email above and provide the assignment's Admin Email, Admin Password, Live Site Link, GitHub Repository (Server), and GitHub Repository (Client) fields in the submission form. Share passwords through the submission channel instead of storing them in Git.
