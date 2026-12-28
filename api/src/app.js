@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { connectDB } from "./config/db.js";
 import uploadRoutes from "./routes/upload.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import sellerRoutes from "./routes/seller.routes.js";
@@ -27,6 +28,15 @@ app.use(express.json());
 
 app.get("/", (req, res) => {
   res.send("Welcome to Bechedaw.com!");
+});
+
+app.use("/api", async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.use("/api/uploads", uploadRoutes);
