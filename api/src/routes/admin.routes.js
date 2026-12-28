@@ -1,4 +1,5 @@
 import express from "express";
+import { authenticateRequest, requireAdmin } from "../middleware/authenticate-request.js";
 import { getOverview } from "../controllers/admin/overview.controller.js";
 import {
   getUserDetails,
@@ -36,7 +37,8 @@ import { getReviews, removeReview } from "../controllers/admin/reviews.controlle
 
 const router = express.Router();
 
-// Admin auth and role checks will be added in the security stage.
+router.use(authenticateRequest, requireAdmin);
+
 router.get("/overview", getOverview);
 
 router.get("/users", getUsers);

@@ -1,4 +1,5 @@
 import express from "express";
+import { requireUploadAccess } from "../middleware/require-upload-access.js";
 import {
   ALLOWED_IMAGE_TYPES,
   uploadImage,
@@ -6,13 +7,12 @@ import {
 
 const router = express.Router();
 
-// Parse the raw image body (up to 5 MB) only for this route.
-// Auth and role checks will be added here once BetterAuth/JWT is set up.
+// Authenticate before parsing up to 5 MB of raw image data.
 const rawImageBody = express.raw({
   type: ALLOWED_IMAGE_TYPES,
   limit: "5mb",
 });
 
-router.post("/image", rawImageBody, uploadImage);
+router.post("/image", requireUploadAccess, rawImageBody, uploadImage);
 
 export default router;

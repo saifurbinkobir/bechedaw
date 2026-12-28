@@ -1,4 +1,5 @@
 import express from "express";
+import { authenticateRequest } from "../middleware/authenticate-request.js";
 import { requireApprovedSeller } from "../middleware/require-approved-seller.js";
 import { getSellerOverviewHandler } from "../controllers/seller/dashboard.controller.js";
 import {
@@ -25,7 +26,7 @@ import {
 
 const router = express.Router();
 
-router.use("/:sellerId", requireApprovedSeller);
+router.use("/:sellerId", authenticateRequest, requireApprovedSeller);
 
 router.get("/:sellerId/overview", getSellerOverviewHandler);
 

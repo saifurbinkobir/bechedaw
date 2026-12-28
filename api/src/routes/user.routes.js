@@ -1,4 +1,5 @@
 import express from "express";
+import { authenticateRequest } from "../middleware/authenticate-request.js";
 import { requireUserAccount } from "../middleware/require-user-account.js";
 import { requireBuyerAccount } from "../middleware/require-buyer-account.js";
 import {
@@ -33,7 +34,7 @@ import {
 
 const router = express.Router();
 
-router.use("/:userId", requireUserAccount);
+router.use("/:userId", authenticateRequest, requireUserAccount);
 router.use("/:userId/wishlist", requireBuyerAccount);
 
 router.get("/:userId/overview", getUserDashboardHandler);
