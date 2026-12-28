@@ -26,7 +26,7 @@ app.use(
 app.use(express.json());
 
 app.get("/", (req, res) => {
-  res.send("Hello World!");
+  res.send("Welcome to Bechedaw.com!");
 });
 
 app.use("/api/uploads", uploadRoutes);
