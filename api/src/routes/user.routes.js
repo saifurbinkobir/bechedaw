@@ -1,5 +1,6 @@
 import express from "express";
 import { requireUserAccount } from "../middleware/require-user-account.js";
+import { requireBuyerAccount } from "../middleware/require-buyer-account.js";
 import {
   getUserDashboardHandler,
   getUserOrderHandler,
@@ -16,10 +17,16 @@ import {
   getUserProfileHandler,
   updateUserProfileHandler,
 } from "../controllers/user/profile.controller.js";
+import {
+  addUserWishlistItemHandler,
+  getUserWishlistHandler,
+  removeUserWishlistItemHandler,
+} from "../controllers/user/wishlist.controller.js";
 
 const router = express.Router();
 
 router.use("/:userId", requireUserAccount);
+router.use("/:userId/wishlist", requireBuyerAccount);
 
 router.get("/:userId/overview", getUserDashboardHandler);
 router.get("/:userId/orders", getUserOrdersHandler);
@@ -33,5 +40,8 @@ router.post("/:userId/seller-application", submitUserApplicationHandler);
 
 router.get("/:userId/profile", getUserProfileHandler);
 router.patch("/:userId/profile", updateUserProfileHandler);
+router.get("/:userId/wishlist", getUserWishlistHandler);
+router.post("/:userId/wishlist/:listingId", addUserWishlistItemHandler);
+router.delete("/:userId/wishlist/:listingId", removeUserWishlistItemHandler);
 
 export default router;
