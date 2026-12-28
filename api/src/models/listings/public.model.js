@@ -15,6 +15,10 @@ export async function listPublicListings({
   featured = false,
   categoryId = null,
   search = "",
+  minPrice = null,
+  maxPrice = null,
+  condition = null,
+  location = "",
   sort = "newest",
   page = 1,
 } = {}) {
@@ -24,12 +28,22 @@ export async function listPublicListings({
   };
   if (featured) match.isFeatured = true;
   if (categoryId) match.categoryId = new ObjectId(categoryId);
+  if (minPrice !== null || maxPrice !== null) {
+    match.price = {};
+    if (minPrice !== null) match.price.$gte = minPrice;
+    if (maxPrice !== null) match.price.$lte = maxPrice;
+  }
+  if (condition) match.condition = condition;
   if (search) {
     const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     match.$or = [
       { title: { $regex: escaped, $options: "i" } },
       { description: { $regex: escaped, $options: "i" } },
     ];
+  }
+  if (location) {
+    const escaped = location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    match.location = { $regex: escaped, $options: "i" };
   }
 
   const skip = (page - 1) * PUBLIC_LISTINGS_PAGE_SIZE;

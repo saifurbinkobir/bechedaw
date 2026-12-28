@@ -7,9 +7,16 @@ import {
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const LISTING_SORTS = new Set(["newest", "price-asc", "price-desc", "popular"]);
+const LISTING_CONDITIONS = new Set(["new", "like-new", "used", "refurbished"]);
 
 function readSingleQueryValue(value) {
   return typeof value === "string" ? value : null;
+}
+
+function parsePrice(value) {
+  if (value === null || !/^\d+(?:\.\d+)?$/.test(value)) return null;
+  const price = Number(value);
+  return Number.isFinite(price) ? price : null;
 }
 
 export async function getPublicListings(req, res, next) {
@@ -19,11 +26,19 @@ export async function getPublicListings(req, res, next) {
     const rawSearch = readSingleQueryValue(req.query.search);
     const rawSort = readSingleQueryValue(req.query.sort);
     const rawPage = readSingleQueryValue(req.query.page);
+    const rawMinPrice = readSingleQueryValue(req.query.minPrice);
+    const rawMaxPrice = readSingleQueryValue(req.query.maxPrice);
+    const rawCondition = readSingleQueryValue(req.query.condition);
+    const rawLocation = readSingleQueryValue(req.query.location);
     if (
       (req.query.categoryId !== undefined && rawCategoryId === null) ||
       (req.query.search !== undefined && rawSearch === null) ||
       (req.query.sort !== undefined && rawSort === null) ||
-      (req.query.page !== undefined && rawPage === null)
+      (req.query.page !== undefined && rawPage === null) ||
+      (req.query.minPrice !== undefined && rawMinPrice === null) ||
+      (req.query.maxPrice !== undefined && rawMaxPrice === null) ||
+      (req.query.condition !== undefined && rawCondition === null) ||
+      (req.query.location !== undefined && rawLocation === null)
     ) {
       return res.status(400).json({ success: false, message: "Each query parameter must have one value." });
     }
@@ -33,6 +48,12 @@ export async function getPublicListings(req, res, next) {
     const sort = rawSort?.trim() || "newest";
     const pageIsValid = rawPage === undefined || rawPage === null || /^[1-9]\d*$/.test(rawPage);
     const page = rawPage === undefined || rawPage === null ? 1 : Number(rawPage);
+    const hasMinPrice = req.query.minPrice !== undefined;
+    const hasMaxPrice = req.query.maxPrice !== undefined;
+    const minPrice = hasMinPrice ? parsePrice(rawMinPrice) : null;
+    const maxPrice = hasMaxPrice ? parsePrice(rawMaxPrice) : null;
+    const condition = rawCondition?.trim() ?? "";
+    const location = rawLocation?.trim() ?? "";
     if (categoryId && !OBJECT_ID_PATTERN.test(categoryId)) {
       return res.status(400).json({ success: false, message: "Invalid category id." });
     }
@@ -42,11 +63,30 @@ export async function getPublicListings(req, res, next) {
     if (!pageIsValid || !Number.isSafeInteger(page)) {
       return res.status(400).json({ success: false, message: "Page must be a positive integer." });
     }
+    if (hasMinPrice && minPrice === null) {
+      return res.status(400).json({ success: false, message: "Minimum price must be a non-negative number." });
+    }
+    if (hasMaxPrice && maxPrice === null) {
+      return res.status(400).json({ success: false, message: "Maximum price must be a non-negative number." });
+    }
+    if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+      return res.status(400).json({ success: false, message: "Minimum price cannot exceed maximum price." });
+    }
+    if (condition && !LISTING_CONDITIONS.has(condition)) {
+      return res.status(400).json({ success: false, message: "Invalid listing condition." });
+    }
+    if (location.length > 120) {
+      return res.status(400).json({ success: false, message: "Location must be 120 characters or fewer." });
+    }
 
     const { listings, totalResults } = await listPublicListings({
       featured,
       categoryId: categoryId || null,
       search,
+      minPrice,
+      maxPrice,
+      condition: condition || null,
+      location,
       sort,
       page,
     });
