@@ -7,6 +7,7 @@ import userRoutes from "./routes/user.routes.js";
 import listingRoutes from "./routes/listings.routes.js";
 import categoryRoutes from "./routes/categories.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
+import assistantRoutes from "./routes/assistant.routes.js";
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use("/api/user", userRoutes);
 app.use("/api/listings", listingRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/assistant", assistantRoutes);
 
 // Unknown routes return JSON instead of Express's default HTML page.
 app.use((req, res) => {

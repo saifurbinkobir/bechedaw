@@ -39,11 +39,16 @@ export async function getSellerProfile(sellerId) {
 }
 
 export async function updateSellerProfile(sellerId, values) {
+  const updates = { ...values, updatedAt: new Date() };
+  if (typeof values.businessName === "string") {
+    updates.name = values.businessName;
+  }
+
   const user = await getDB()
     .collection("user")
     .findOneAndUpdate(
       { _id: sellerId, role: "seller", sellerStatus: "approved" },
-      { $set: { ...values, updatedAt: new Date() } },
+      { $set: updates },
       { returnDocument: "after", projection: PROFILE_PROJECTION }
     );
   return user ? toProfile(user) : null;
