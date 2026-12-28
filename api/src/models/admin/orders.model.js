@@ -219,38 +219,84 @@ export async function findOrderById(orderId) {
   };
 }
 
-// Refunds a paid order and marks its payment records as refunded.
-export async function refundOrder(orderId) {
+// Loads the paid order and its latest payment for a Stripe refund request.
+export async function getRefundContext(orderId) {
   const db = getDB();
   const order = await db
     .collection("orders")
     .findOne(
       { _id: orderId },
-      { projection: { paymentStatus: 1 } }
+      { projection: { paymentStatus: 1, status: 1 } }
     );
 
   if (!order) {
     return { ok: false, reason: "not_found" };
   }
 
-  if (order.paymentStatus !== "paid") {
+  if (order.paymentStatus !== "paid" && order.paymentStatus !== "refunded") {
     return { ok: false, reason: "not_paid" };
   }
 
-  await db.collection("orders").updateOne(
-    { _id: orderId },
+  const payment = await db.collection("payments").findOne(
+    { orderId, status: { $in: ["paid", "refunded"] } },
     {
-      $set: {
-        status: "refunded",
-        paymentStatus: "refunded",
-        updatedAt: new Date(),
+      sort: { createdAt: -1, _id: -1 },
+      projection: {
+        _id: 1,
+        status: 1,
+        stripeSessionId: 1,
+        gatewayResponse: 1,
       },
     }
   );
 
-  await db
-    .collection("payments")
-    .updateMany({ orderId }, { $set: { status: "refunded" } });
+  if (!payment) {
+    return { ok: false, reason: "payment_not_found" };
+  }
+
+  return {
+    ok: true,
+    alreadyRefunded: order.paymentStatus === "refunded" && payment.status === "refunded",
+    order,
+    payment,
+  };
+}
+
+// Saves Stripe's confirmed refund result locally after the gateway succeeds.
+export async function markOrderRefunded(orderId, paymentId, refund) {
+  const db = getDB();
+  const now = new Date();
+  const orderUpdate = await db.collection("orders").updateOne(
+    { _id: orderId, paymentStatus: "paid" },
+    {
+      $set: {
+        status: "refunded",
+        paymentStatus: "refunded",
+        updatedAt: now,
+      },
+    }
+  );
+
+  if (orderUpdate.matchedCount !== 1) {
+    const current = await db.collection("orders").findOne(
+      { _id: orderId },
+      { projection: { paymentStatus: 1 } }
+    );
+    if (current?.paymentStatus !== "refunded") return { ok: false };
+  }
+
+  await db.collection("payments").updateOne(
+    { _id: paymentId, orderId },
+    {
+      $set: {
+        status: "refunded",
+        "gatewayResponse.refundId": refund.id,
+        "gatewayResponse.refundStatus": refund.status,
+        refundedAt: now,
+        updatedAt: now,
+      },
+    }
+  );
 
   return { ok: true };
 }

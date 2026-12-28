@@ -10,7 +10,10 @@ function getStripeSecretKey() {
   return secretKey;
 }
 
-async function stripeRequest(path, { method = "GET", body } = {}) {
+async function stripeRequest(
+  path,
+  { method = "GET", body, idempotencyKey } = {}
+) {
   const secretKey = getStripeSecretKey();
   let response;
 
@@ -20,6 +23,7 @@ async function stripeRequest(path, { method = "GET", body } = {}) {
       headers: {
         Authorization: `Bearer ${secretKey}`,
         ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       },
       body,
       signal: AbortSignal.timeout(15000),
@@ -40,12 +44,22 @@ async function stripeRequest(path, { method = "GET", body } = {}) {
   }
 
   if (!response.ok) {
-    const error = new Error("Stripe could not process the checkout request.");
+    const error = new Error("Stripe could not process the request.");
     error.status = 502;
     throw error;
   }
 
   return data;
+}
+
+export async function createStripeRefund({ paymentIntentId, idempotencyKey }) {
+  const form = new URLSearchParams();
+  form.set("payment_intent", paymentIntentId);
+  return stripeRequest("/refunds", {
+    method: "POST",
+    body: form,
+    idempotencyKey,
+  });
 }
 
 export async function createStripeCheckoutSession({

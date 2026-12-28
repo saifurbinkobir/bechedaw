@@ -3,9 +3,14 @@ import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
   findOrderById,
+  getRefundContext,
   listOrders,
-  refundOrder as refundOrderRecord,
+  markOrderRefunded,
 } from "../../models/admin/orders.model.js";
+import {
+  createStripeRefund,
+  retrieveStripeCheckoutSession,
+} from "../../services/stripe-checkout.js";
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -135,16 +140,70 @@ export async function refundOrder(req, res, next) {
         .json({ success: false, message: "Invalid order id." });
     }
 
-    const result = await refundOrderRecord(orderId);
+    const result = await getRefundContext(orderId);
     if (!result.ok && result.reason === "not_found") {
       return res
         .status(404)
         .json({ success: false, message: "Order not found." });
     }
     if (!result.ok) {
+      if (result.reason === "payment_not_found") {
+        return res.status(409).json({
+          success: false,
+          message: "A paid Stripe payment record could not be found for this order.",
+        });
+      }
       return res.status(409).json({
         success: false,
         message: "Only paid orders can be refunded.",
+      });
+    }
+
+    if (result.alreadyRefunded) {
+      return res.status(200).json({
+        success: true,
+        data: { id: orderId, status: "refunded", paymentStatus: "refunded" },
+      });
+    }
+
+    let paymentIntentId = result.payment.gatewayResponse?.paymentIntentId;
+    if (!paymentIntentId && result.payment.stripeSessionId) {
+      const session = await retrieveStripeCheckoutSession(
+        result.payment.stripeSessionId
+      );
+      paymentIntentId =
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id;
+    }
+
+    if (!paymentIntentId) {
+      return res.status(409).json({
+        success: false,
+        message: "Stripe payment details are unavailable for this order.",
+      });
+    }
+
+    const refund = await createStripeRefund({
+      paymentIntentId,
+      idempotencyKey: `bechedaw-order-refund-${orderId.toString()}`,
+    });
+    if (refund.status !== "succeeded") {
+      return res.status(409).json({
+        success: false,
+        message: "Stripe has not confirmed this refund yet. The order remains unchanged.",
+      });
+    }
+
+    const saved = await markOrderRefunded(
+      orderId,
+      result.payment._id,
+      refund
+    );
+    if (!saved.ok) {
+      return res.status(409).json({
+        success: false,
+        message: "The Stripe refund succeeded, but the order status could not be updated. Retry to sync the status.",
       });
     }
 

@@ -108,7 +108,7 @@ Protected API requests use a Better Auth JWT bearer token. The API verifies toke
 
 ## Demo accounts
 
-Fill in the current evaluator accounts before submission. Passwords are intentionally not stored in this tracked README; share them through the assignment submission channel.
+These are the evaluator accounts currently configured for the project. Passwords are intentionally not stored in this tracked README; share them through the assignment submission channel.
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -120,4 +120,4 @@ Fill in the current evaluator accounts before submission. Passwords are intentio
 
 The web app and API are deployed at the URLs above. Confirm CORS, authentication callbacks, payment return URLs, route refresh behavior, and authenticated role access in production.
 
-Before submitting, fill in the admin test email above and provide the assignment's Admin Email, Admin Password, Live Site Link, GitHub Repository (Server), and GitHub Repository (Client) fields in the submission form. Share passwords through the submission channel instead of storing them in Git.
+Before submitting, provide the assignment's Admin Email, Admin Password, Live Site Link, GitHub Repository (Server), and GitHub Repository (Client) fields in the submission form. Share passwords through the submission channel instead of storing them in Git.
