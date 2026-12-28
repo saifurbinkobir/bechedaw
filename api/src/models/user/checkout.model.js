@@ -170,6 +170,44 @@ export async function findCheckoutPayment(sessionId) {
   return { ...payment, ...order };
 }
 
+export async function findCheckoutRetryContext(buyerId, orderId) {
+  const db = getDB();
+  const order = await db.collection("orders").findOne(
+    { _id: orderId, buyerId },
+    {
+      projection: {
+        buyerId: 1,
+        sellerId: 1,
+        listingId: 1,
+        amount: 1,
+        status: 1,
+        paymentStatus: 1,
+      },
+    }
+  );
+  if (!order) return null;
+
+  if (order.paymentStatus === "paid") {
+    return { alreadyPaid: true, order };
+  }
+  if (order.status !== "pending" || order.paymentStatus !== "unpaid") {
+    return { retryable: false, order };
+  }
+
+  const [payment, listing] = await Promise.all([
+    db.collection("payments").findOne({
+      orderId,
+      method: "stripe",
+      status: "pending",
+    }),
+    findPurchasableListing(order.listingId),
+  ]);
+
+  if (!payment || !listing) return { retryable: false, order };
+
+  return { retryable: true, order, payment, listing };
+}
+
 export async function confirmCheckoutPayment({ payment, session }) {
   const db = getDB();
   const now = new Date();

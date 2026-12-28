@@ -26,7 +26,10 @@ import {
   getUserNotificationsHandler,
   markUserNotificationReadHandler,
 } from "../controllers/user/notifications.controller.js";
-import { createUserCheckoutHandler } from "../controllers/user/checkout.controller.js";
+import {
+  createUserCheckoutHandler,
+  retryUserCheckoutHandler,
+} from "../controllers/user/checkout.controller.js";
 
 const router = express.Router();
 
@@ -38,6 +41,10 @@ router.get("/:userId/orders", getUserOrdersHandler);
 router.post(
   "/:userId/orders/checkout",
   createUserCheckoutHandler
+);
+router.post(
+  "/:userId/orders/:orderId/retry-checkout",
+  retryUserCheckoutHandler
 );
 router.get("/:userId/orders/:orderId", getUserOrderHandler);
 router.patch("/:userId/orders/:orderId/delivered", markUserOrderDeliveredHandler);
