@@ -207,7 +207,7 @@ This checklist is the required build scope from the assignment document and its 
 
 ## 6. Current Stage / Handoff
 
-- **Latest completed stage — Buyer wishlist (`api/` + `web/`; user commits):** Added a public available-listings API and buyer wishlist GET/POST/DELETE routes, saved-listing controls on live Browse Listings cards, `/dashboard/user/wishlist`, and buyer sidebar navigation. Wishlist entries use listing ObjectIds in `user.wishlist`; add is idempotent and only approved/active non-deleted listings can be added. JWT/payment untouched. No tests/builds run; no application database data was written.
+- **Latest completed stage — Buyer wishlist (`api/` + `web/`; user commits):** Added a public available-listings API and buyer wishlist GET/POST/DELETE routes, saved-listing controls on live Browse Listings cards, `/dashboard/user/wishlist`, and buyer sidebar navigation. Wishlist entries use listing ObjectIds in `user.wishlist`; add is idempotent and only approved/active non-deleted listings can be added. JWT/payment untouched. Scoped web lint and build passed; mocked browser interaction could not run because Chrome debugging-port binding was denied; no application database data was written.
 
 > New agents: read this section first, then wait for the user's next instruction. Do not continue automatically.
 
