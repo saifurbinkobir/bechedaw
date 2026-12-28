@@ -93,6 +93,9 @@ export async function listListings({ search, status, sort } = {}) {
 // Approves or rejects a listing, but only while it is still pending.
 export async function setListingStatus(listingId, status) {
   const db = getDB();
+  const listing = await db
+    .collection("listings")
+    .findOne({ _id: listingId, status: "pending" }, { projection: { sellerId: 1 } });
   const result = await db.collection("listings").updateOne(
     { _id: listingId, status: "pending" },
     { $set: { status, updatedAt: new Date() } }
@@ -105,7 +108,7 @@ export async function setListingStatus(listingId, status) {
     return { ok: false, reason: exists ? "not_pending" : "not_found" };
   }
 
-  return { ok: true };
+  return { ok: true, sellerId: listing?.sellerId ?? null };
 }
 
 // Marks a listing as featured or removes the featured flag.

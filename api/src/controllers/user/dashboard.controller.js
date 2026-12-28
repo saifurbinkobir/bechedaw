@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { createNotification } from "../../models/user/notifications.model.js";
 import {
   createUserReview,
   findUserOrder,
@@ -64,6 +65,17 @@ export async function markUserOrderDeliveredHandler(req, res, next) {
       return res.status(409).json({
         success: false,
         message: "Only shipped orders can be marked as delivered.",
+      });
+    }
+    if (result.sellerId) {
+      await createNotification({
+        recipientId: result.sellerId,
+        type: "order_delivered",
+        title: "Buyer confirmed delivery",
+        message: "The buyer marked this order as delivered.",
+        resourceType: "order",
+        resourceId: orderId,
+        context: "sale",
       });
     }
     return res.status(200).json({

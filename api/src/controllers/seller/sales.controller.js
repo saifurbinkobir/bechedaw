@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { createNotification } from "../../models/user/notifications.model.js";
 import {
   findSellerOrder,
   listSellerPurchases,
@@ -74,6 +75,20 @@ export async function updateSellerSaleStatusHandler(req, res, next) {
       });
     }
 
+    if (result.buyerId) {
+      await createNotification({
+        recipientId: result.buyerId,
+        type: status === "shipped" ? "order_shipped" : "order_delivered",
+        title: status === "shipped" ? "Your order has shipped" : "Your order was marked delivered",
+        message: status === "shipped"
+          ? "The seller marked your order as shipped."
+          : "The seller marked your order as delivered.",
+        resourceType: "order",
+        resourceId: orderId,
+        context: "purchase",
+      });
+    }
+
     return res.status(200).json({
       success: true,
       data: { id: orderId.toString(), status },
@@ -127,6 +142,17 @@ export async function markSellerPurchaseDeliveredHandler(req, res, next) {
       return res.status(409).json({
         success: false,
         message: "Only shipped purchases can be marked as delivered.",
+      });
+    }
+    if (result.sellerId) {
+      await createNotification({
+        recipientId: result.sellerId,
+        type: "order_delivered",
+        title: "Buyer confirmed delivery",
+        message: "The buyer marked this order as delivered.",
+        resourceType: "order",
+        resourceId: orderId,
+        context: "sale",
       });
     }
     return res.status(200).json({

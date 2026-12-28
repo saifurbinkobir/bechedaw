@@ -109,13 +109,18 @@ export async function findUserOrder(userId, orderId) {
 }
 
 export async function markUserOrderDelivered(userId, orderId) {
-  const result = await getDB().collection("orders").updateOne(
+  const db = getDB();
+  const order = await db.collection("orders").findOne(
+    { _id: orderId, buyerId: userId, status: "shipped" },
+    { projection: { sellerId: 1 } }
+  );
+  const result = await db.collection("orders").updateOne(
     { _id: orderId, buyerId: userId, status: "shipped" },
     { $set: { status: "delivered", updatedAt: new Date() } }
   );
-  if (result.modifiedCount === 1) return { ok: true };
+  if (result.modifiedCount === 1) return { ok: true, sellerId: order?.sellerId ?? null };
 
-  const exists = await getDB().collection("orders").findOne(
+  const exists = await db.collection("orders").findOne(
     { _id: orderId, buyerId: userId },
     { projection: { status: 1 } }
   );

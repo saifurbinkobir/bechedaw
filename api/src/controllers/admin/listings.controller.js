@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { createNotification } from "../../models/user/notifications.model.js";
 import {
   LISTING_SORTS,
   LISTING_STATUSES,
@@ -77,6 +78,20 @@ export async function updateListingStatus(req, res, next) {
       return res.status(409).json({
         success: false,
         message: "Only pending listings can be approved or rejected.",
+      });
+    }
+
+    if (result.sellerId) {
+      const approved = status === "approved";
+      await createNotification({
+        recipientId: result.sellerId,
+        type: approved ? "listing_approved" : "listing_rejected",
+        title: approved ? "Listing approved" : "Listing rejected",
+        message: approved
+          ? "Your listing is approved and can now appear in the marketplace."
+          : "Your listing was rejected. Review it in My Listings.",
+        resourceType: "listing",
+        resourceId: listingId,
       });
     }
 

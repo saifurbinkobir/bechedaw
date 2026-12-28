@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { createNotification } from "../../models/user/notifications.model.js";
 import {
   SELLER_STATUSES,
   findSellerById,
@@ -196,6 +197,20 @@ export async function updateSellerApplication(req, res, next) {
       return res.status(409).json({
         success: false,
         message: "This application has already been reviewed.",
+      });
+    }
+
+    if (result.application?.userId) {
+      const approved = status === "approved";
+      await createNotification({
+        recipientId: new ObjectId(result.application.userId),
+        type: approved ? "seller_application_approved" : "seller_application_rejected",
+        title: approved ? "Seller application approved" : "Seller application not approved",
+        message: approved
+          ? "Your seller application was approved. Seller tools are now available."
+          : "Your seller application was rejected. Visit your application page for details.",
+        resourceType: "seller_application",
+        resourceId: applicationId,
       });
     }
 

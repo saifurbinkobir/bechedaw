@@ -22,6 +22,10 @@ import {
   getUserWishlistHandler,
   removeUserWishlistItemHandler,
 } from "../controllers/user/wishlist.controller.js";
+import {
+  getUserNotificationsHandler,
+  markUserNotificationReadHandler,
+} from "../controllers/user/notifications.controller.js";
 
 const router = express.Router();
 
@@ -43,5 +47,10 @@ router.patch("/:userId/profile", updateUserProfileHandler);
 router.get("/:userId/wishlist", getUserWishlistHandler);
 router.post("/:userId/wishlist/:listingId", addUserWishlistItemHandler);
 router.delete("/:userId/wishlist/:listingId", removeUserWishlistItemHandler);
+router.get("/:userId/notifications", getUserNotificationsHandler);
+router.patch(
+  "/:userId/notifications/:notificationId/read",
+  markUserNotificationReadHandler
+);
 
 export default router;
