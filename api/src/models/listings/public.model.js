@@ -1,14 +1,28 @@
+import { ObjectId } from "mongodb";
 import { getDB } from "../../config/db.js";
 
 // Returns approved listings that are still available to browse.
-export async function listPublicListings() {
+export async function listPublicListings({ featured = false, categoryId = null, search = "" } = {}) {
+  const match = {
+    status: { $in: ["approved", "active"] },
+    isDeleted: { $ne: true },
+  };
+  if (featured) match.isFeatured = true;
+  if (categoryId) match.categoryId = new ObjectId(categoryId);
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    match.$or = [
+      { title: { $regex: escaped, $options: "i" } },
+      { description: { $regex: escaped, $options: "i" } },
+    ];
+  }
+
   return getDB()
     .collection("listings")
     .aggregate([
       {
         $match: {
-          status: { $in: ["approved", "active"] },
-          isDeleted: { $ne: true },
+          ...match,
         },
       },
       { $sort: { createdAt: -1, _id: -1 } },
@@ -31,6 +45,7 @@ export async function listPublicListings() {
           location: { $ifNull: ["$location", ""] },
           category: { $ifNull: [{ $arrayElemAt: ["$category.name", 0] }, "Other"] },
           price: { $ifNull: ["$price", 0] },
+          isFeatured: { $eq: ["$isFeatured", true] },
         },
       },
     ])
