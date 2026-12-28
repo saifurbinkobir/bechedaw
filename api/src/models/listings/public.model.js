@@ -1,8 +1,23 @@
 import { ObjectId } from "mongodb";
 import { getDB } from "../../config/db.js";
 
+export const PUBLIC_LISTINGS_PAGE_SIZE = 12;
+
+const LISTING_SORTS = {
+  newest: { createdAt: -1, _id: -1 },
+  "price-asc": { price: 1, createdAt: -1, _id: -1 },
+  "price-desc": { price: -1, createdAt: -1, _id: -1 },
+  popular: { views: -1, createdAt: -1, _id: -1 },
+};
+
 // Returns approved listings that are still available to browse.
-export async function listPublicListings({ featured = false, categoryId = null, search = "" } = {}) {
+export async function listPublicListings({
+  featured = false,
+  categoryId = null,
+  search = "",
+  sort = "newest",
+  page = 1,
+} = {}) {
   const match = {
     status: { $in: ["approved", "active"] },
     isDeleted: { $ne: true },
@@ -17,39 +32,50 @@ export async function listPublicListings({ featured = false, categoryId = null, 
     ];
   }
 
-  return getDB()
+  const skip = (page - 1) * PUBLIC_LISTINGS_PAGE_SIZE;
+  const [result = { listings: [], metadata: [] }] = await getDB()
     .collection("listings")
     .aggregate([
+      { $match: match },
       {
-        $match: {
-          ...match,
-        },
-      },
-      { $sort: { createdAt: -1, _id: -1 } },
-      {
-        $lookup: {
-          from: "categories",
-          localField: "categoryId",
-          foreignField: "_id",
-          as: "category",
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          id: { $toString: "$_id" },
-          title: { $ifNull: ["$title", "Untitled listing"] },
-          description: { $ifNull: ["$description", ""] },
-          image: { $ifNull: [{ $arrayElemAt: ["$images", 0] }, null] },
-          condition: { $ifNull: ["$condition", null] },
-          location: { $ifNull: ["$location", ""] },
-          category: { $ifNull: [{ $arrayElemAt: ["$category.name", 0] }, "Other"] },
-          price: { $ifNull: ["$price", 0] },
-          isFeatured: { $eq: ["$isFeatured", true] },
+        $facet: {
+          listings: [
+            { $sort: LISTING_SORTS[sort] },
+            { $skip: skip },
+            { $limit: PUBLIC_LISTINGS_PAGE_SIZE },
+            {
+              $lookup: {
+                from: "categories",
+                localField: "categoryId",
+                foreignField: "_id",
+                as: "category",
+              },
+            },
+            {
+              $project: {
+                _id: 0,
+                id: { $toString: "$_id" },
+                title: { $ifNull: ["$title", "Untitled listing"] },
+                description: { $ifNull: ["$description", ""] },
+                image: { $ifNull: [{ $arrayElemAt: ["$images", 0] }, null] },
+                condition: { $ifNull: ["$condition", null] },
+                location: { $ifNull: ["$location", ""] },
+                category: { $ifNull: [{ $arrayElemAt: ["$category.name", 0] }, "Other"] },
+                price: { $ifNull: ["$price", 0] },
+                isFeatured: { $eq: ["$isFeatured", true] },
+              },
+            },
+          ],
+          metadata: [{ $count: "totalResults" }],
         },
       },
     ])
     .toArray();
+
+  return {
+    listings: result.listings,
+    totalResults: result.metadata[0]?.totalResults ?? 0,
+  };
 }
 
 export async function findPublicListingById(listingId) {
